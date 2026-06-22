@@ -145,6 +145,30 @@ class TestOpenAIClientComplete:
         call_kwargs = mock_create.call_args[1]
         assert call_kwargs.get("response_format") == {"type": "json_object"}
 
+    def test_response_format_absent_for_doubao(self, monkeypatch):
+        monkeypatch.setenv("DOUBAO_API_KEY", "test-key")
+        client = OpenAIClient(_make_config(
+            provider=AIProvider.DOUBAO,
+            model="ark-code-latest",
+            base_url="https://ark.cn-beijing.volces.com/api/coding/v3",
+            api_key_env="DOUBAO_API_KEY",
+        ))
+
+        mock_response = MagicMock()
+        mock_response.choices = [MagicMock()]
+        mock_response.choices[0].message.content = '{"score": 8}'
+        mock_response.usage.prompt_tokens = 10
+        mock_response.usage.completion_tokens = 5
+
+        with patch.object(
+            client.client.chat.completions, "create", new_callable=AsyncMock
+        ) as mock_create:
+            mock_create.return_value = mock_response
+            asyncio.run(client.complete(system="test", user="hello"))
+
+        call_kwargs = mock_create.call_args[1]
+        assert "response_format" not in call_kwargs
+
 
 class TestTemperatureFallback:
     """Retry-without-temperature path for models that deprecated temperature.
